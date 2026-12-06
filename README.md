@@ -14,7 +14,15 @@ Page: https://shilingliang.com/nonlinear-response-marbles/
 - scroll or pinch to move in, and on through the room;
 - W A S D or the arrow keys to walk, E and Q to rise and sink, shift to go faster;
 - double-click or double-tap a spot to go there;
-- 1 to 6, or the dots at the bottom of the page, to switch between six views; R returns to the first.
+- 1 to 6, or the dots at the bottom of the page, to switch between six views; R returns to the first;
+- M, or the small bars after the dots, to turn the music off and on.
+
+The music is an original loop of 160 seconds written for this page: a simple tune on piano and music box over a
+fingerpicked nylon guitar, with a guzheng, an erhu that seems to come from an old radio in another room, and a bangdi.
+The guzheng, erhu and bangdi come from the free DSK Asian DreamZ SoundFont, the other instruments from GeneralUser GS
+by S. Christian Collins. FluidSynth renders the parts, which are then slowed to 0.9 of their speed, so the pitch sits
+between the keys; the mix adds reverb, tape wobble and afternoon cicadas. Browsers allow sound only
+after a click or key press, so the music starts with the first one.
 
 The network and its response are an exact calculation for a kinetic scheme of the kind studied in
 R. Bao and S. Liang, *Predicting nonlinear response to strong perturbations in nonequilibrium kinetic schemes*,
@@ -23,4 +31,5 @@ The room was built and lit in Blender. The sunlight on the floor, the shadows an
 marbles were traced in advance and baked into the textures; the browser draws the marbles with three.js and lets the
 sun reach each of them only where it comes through the windows.
 
-Made with Claude (Anthropic), which wrote the scene, the baking scripts and this viewer under the authors' direction.
+Made with Claude (Anthropic), which wrote the scene, the baking scripts and this viewer, and composed and mixed the
+music, under the authors' direction.

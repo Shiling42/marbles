@@ -18,6 +18,17 @@
   #views button:hover::after { background: rgba(255, 252, 244, 0.8); }
   #views button.on::after { background: rgba(255, 252, 244, 0.97); transform: scale(1.3); }
   @media (pointer: coarse) { #views button { width: 34px; height: 34px; } #views button::after { margin: 13px; } }
+  #views button.sound { display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding-bottom: 8px; margin-left: 4px; }
+  #views button.sound::after { display: none; }
+  #views button.sound i { display: block; width: 2px; height: 3px; border-radius: 1px; background: rgba(255, 252, 244, 0.5);
+                          box-shadow: 0 0 2px rgba(0, 0, 0, 0.35); transition: background 0.3s; }
+  #views button.sound:hover i { background: rgba(255, 252, 244, 0.8); }
+  #views button.sound.playing i { background: rgba(255, 252, 244, 0.92); animation: level 1.3s ease-in-out infinite; }
+  #views button.sound.playing i:nth-child(2) { animation-delay: -0.45s; }
+  #views button.sound.playing i:nth-child(3) { animation-delay: -0.9s; }
+  @keyframes level { 0%, 100% { height: 3px; } 50% { height: 9px; } }
+  @media (pointer: coarse) { #views button.sound { padding-bottom: 13px; } }
+  @media (prefers-reduced-motion: reduce) { #views button.sound.playing i { animation: none; height: 7px; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",

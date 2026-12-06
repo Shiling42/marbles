@@ -5,6 +5,8 @@
 // Drag to turn, right-drag (or two fingers, or shift-drag) to pan, scroll or pinch to move in and on through the room.
 // W A S D or the arrow keys walk, E and Q (or space and C) rise and sink, shift is faster.  A double-click (or a
 // double tap) goes to the spot under the pointer; 1 to 6, or the dots at the bottom, switch between views.
+// The music starts with the first press or key (browsers allow sound only then); M, or the bars after the dots,
+// turns it off and on.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -201,6 +203,7 @@ function takeReflections() {
   for (const o of hide) if (o) o.visible = true;
   canvas.classList.add('ready');
   dirty = Math.max(dirty, 30);
+  window.dispatchEvent(new Event('scene-ready'));
 }
 
 // ---------------------------------------------------------------- marbles
@@ -622,7 +625,7 @@ function showViews() {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => { if (!nav.matches(':hover')) nav.classList.remove('show'); }, 2600);
 }
-function markView(k) { [...nav.children].forEach((b, i) => b.classList.toggle('on', i === k)); }
+function markView(k) { nav.querySelectorAll('button:not(.sound)').forEach((b, i) => b.classList.toggle('on', i === k)); }
 function goToView(k) { flyTo(VIEWS[k].pos, VIEWS[k].target); markView(k); showViews(); }
 window.addEventListener('pointermove', showViews);
 nav.addEventListener('mouseleave', showViews);
@@ -632,6 +635,73 @@ clearTimeout(hideTimer);
 hideTimer = setTimeout(() => nav.classList.remove('show'), 4500);
 
 window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); fitFov(); dirty = Math.max(dirty, 2); });
+
+// ---------------------------------------------------------------- music
+// An original loop: the file holds one second of lead-in, the 160 s that repeat, and one second of run-out, so the
+// loop points sit inside the music and a decoder's delay at the start cannot open a gap.
+const MUSIC = { url: 'assets/audio/afternoon.mp3', start: 1, end: 161, level: 0.6 };
+let musicOn = true;
+try { musicOn = localStorage.getItem('marbles-music') !== 'off'; } catch (e) { /* private mode */ }
+let actx = null, musicGain = null, musicData = null, musicStarted = -1e9;
+const soundButton = document.createElement('button');
+soundButton.className = 'sound';
+soundButton.setAttribute('aria-label', 'music');
+soundButton.innerHTML = '<i></i><i></i><i></i>';
+nav.appendChild(soundButton);
+function loadMusic() {
+  if (!musicData) musicData = fetch(MUSIC.url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
+  return musicData;
+}
+function startMusic() {
+  if (actx) { if (musicOn && actx.state === 'suspended' && !document.hidden) actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  actx = new AC();
+  musicStarted = performance.now();
+  musicGain = actx.createGain();
+  musicGain.gain.value = 0;
+  musicGain.connect(actx.destination);
+  loadMusic().then((buf) => new Promise((ok, fail) => actx.decodeAudioData(buf, ok, fail))).then((audio) => {
+    const src = actx.createBufferSource();
+    src.buffer = audio;
+    src.loop = true;
+    src.loopStart = MUSIC.start;
+    src.loopEnd = Math.min(MUSIC.end, audio.duration);
+    src.connect(musicGain);
+    src.start(0, MUSIC.start);
+    setMusic(musicOn);
+  }).catch(() => { soundButton.hidden = true; });
+}
+function setMusic(on) {
+  musicOn = on;
+  try { localStorage.setItem('marbles-music', on ? 'on' : 'off'); } catch (e) { /* private mode */ }
+  soundButton.classList.toggle('playing', on && !!actx);
+  if (!actx) return;
+  if (on && actx.state === 'suspended' && !document.hidden) actx.resume();
+  const g = musicGain.gain, t = actx.currentTime;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(g.value, t);
+  g.linearRampToValueAtTime(on ? MUSIC.level : 0, t + (on ? 3 : 0.6));
+}
+for (const type of ['pointerdown', 'pointerup', 'mousedown', 'click', 'touchend', 'keydown']) {
+  window.addEventListener(type, startMusic, { passive: true });
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.metaKey && !e.ctrlKey && !e.altKey) setMusic(!musicOn);
+});
+soundButton.addEventListener('click', (e) => {
+  e.stopPropagation();
+  // a first press on the button means 'play': the music it has just started stays on
+  setMusic(performance.now() - musicStarted < 800 ? true : !musicOn);
+  showViews();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!actx) return;
+  if (document.hidden) actx.suspend();
+  else if (musicOn) actx.resume();
+});
+if (canvas.classList.contains('ready')) setTimeout(loadMusic, 500);
+else window.addEventListener('scene-ready', () => setTimeout(loadMusic, 500), { once: true });
 
 
 // ---------------------------------------------------------------- loop
