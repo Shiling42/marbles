@@ -6,7 +6,7 @@
 // W A S D or the arrow keys walk, E and Q (or space and C) rise and sink, shift is faster.  A double-click (or a
 // double tap) goes to the spot under the pointer; 1 to 6, or the dots at the bottom, switch between views.
 // The music starts with the first press or key (browsers allow sound only then); M, or the bars after the dots,
-// turns it off and on.
+// turns it off and on, and N goes on to the next of its four pieces.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -637,20 +637,99 @@ hideTimer = setTimeout(() => nav.classList.remove('show'), 4500);
 window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); fitFov(); dirty = Math.max(dirty, 2); });
 
 // ---------------------------------------------------------------- music
-// An original loop: the file holds one second of lead-in, the 160 s that repeat, and one second of run-out, so the
-// loop points sit inside the music and a decoder's delay at the start cannot open a gap.
-const MUSIC = { url: 'assets/audio/afternoon.mp3', start: 1, end: 161, level: 0.6 };
+// Four original pieces play in turn: the afternoon piece first, then the other three in a new order on each visit.
+// Each file holds one second of lead-in, the piece (its last bar leads back to its first, so it can repeat), and one
+// second of run-out: the loop points sit inside the music, so a decoder's delay at the start cannot open a gap. The
+// next piece is fetched and decoded while the current one plays and comes in over its last seconds; if the next is
+// not ready, the current piece plays once more.
+const MUSIC = {
+  pieces: [
+    { url: 'assets/audio/afternoon.mp3', loop: 160 },
+    { url: 'assets/audio/summer.mp3', loop: 1280 / 9 },
+    { url: 'assets/audio/classroom.mp3', loop: 160 },
+    { url: 'assets/audio/lullaby.mp3', loop: 400 / 3 },
+  ],
+  start: 1, fade: 4, level: 0.6,
+};
+const order = MUSIC.pieces.map((_, i) => i);     // the first piece stays first; the others are shuffled
+for (let i = order.length - 1; i > 1; i--) { const j = 1 + Math.floor(Math.random() * i); [order[i], order[j]] = [order[j], order[i]]; }
+let turn = 0;                                    // the place in the order of the piece now playing
 let musicOn = true;
 try { musicOn = localStorage.getItem('marbles-music') !== 'off'; } catch (e) { /* private mode */ }
-let actx = null, musicGain = null, musicData = null, musicStarted = -1e9;
+let actx = null, musicGain = null, musicStarted = -1e9;
+let playing = null, next = null, preparing = false, skipWanted = false, retryAt = 0;
+const files = new Map();
 const soundButton = document.createElement('button');
 soundButton.className = 'sound';
 soundButton.setAttribute('aria-label', 'music');
 soundButton.innerHTML = '<i></i><i></i><i></i>';
 nav.appendChild(soundButton);
-function loadMusic() {
-  if (!musicData) musicData = fetch(MUSIC.url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
-  return musicData;
+function loadPiece(k) {                          // a failed download is tried again after half a minute
+  const url = MUSIC.pieces[k].url;
+  if (!files.has(url)) {
+    const bytes = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
+    bytes.catch(() => { files.delete(url); if (actx) retryAt = actx.currentTime + 30; });
+    files.set(url, bytes);
+  }
+  return files.get(url);
+}
+const decode = (bytes) => new Promise((ok, fail) => actx.decodeAudioData(bytes.slice(0), ok, fail));
+function ramp(param, from, to, at, dur) {        // close to equal power, so two pieces crossing keep their loudness
+  param.cancelScheduledValues(at);
+  param.setValueAtTime(from, at);
+  param.linearRampToValueAtTime(from + (to - from) * (to > from ? 0.71 : 0.29), at + dur / 2);
+  param.linearRampToValueAtTime(to, at + dur);
+}
+function play(k, audio, at, dur) {
+  const src = actx.createBufferSource(), gain = actx.createGain();
+  src.buffer = audio;
+  src.loop = true;
+  src.loopStart = MUSIC.start;
+  src.loopEnd = Math.min(MUSIC.start + MUSIC.pieces[k].loop, audio.duration);
+  gain.gain.value = 0;
+  src.connect(gain);
+  gain.connect(musicGain);                       // two calls: older Safari's connect returns nothing
+  ramp(gain.gain, 0, 1, at, dur);
+  src.start(at, MUSIC.start);
+  soundButton.dataset.piece = MUSIC.pieces[k].url.replace(/^.*\/|\.mp3$/g, '');
+  return { k, src, gain, t0: at };
+}
+function handOver(at, dur) {                     // the next piece comes in while the current one goes
+  const old = playing;
+  ramp(old.gain.gain, old.gain.gain.value, 0, at, dur);
+  old.src.stop(at + dur + 0.1);
+  old.src.onended = () => old.gain.disconnect();
+  playing = play(next.k, next.audio, at, dur);
+  turn = order.indexOf(next.k);
+  next = null;
+}
+function prepareNext() {
+  if (preparing || next || actx.currentTime < retryAt) return;
+  preparing = true;
+  const k = order[(turn + 1) % order.length];
+  loadPiece(k).then(decode).then((audio) => { next = { k, audio }; }).catch(() => {
+    retryAt = Math.max(retryAt, actx.currentTime + 30);   // meanwhile the current piece repeats
+    skipWanted = false;
+  }).finally(() => {
+    preparing = false;
+    if (skipWanted) skipPiece();
+  });
+}
+function skipPiece() {                           // N: the next piece at once
+  if (!playing) return;
+  skipWanted = !next;
+  if (next) handOver(actx.currentTime + 0.05, 2);
+  else prepareNext();
+}
+function tick() {
+  if (!playing || !musicOn || actx.state !== 'running') return;
+  const now = actx.currentTime, loop = MUSIC.pieces[playing.k].loop;
+  // the hand-over falls at the end of a pass through the piece, the first one still far enough ahead
+  const passes = Math.max(1, Math.ceil((now + MUSIC.fade + 0.2 - playing.t0) / loop));
+  const at = playing.t0 + passes * loop - MUSIC.fade;
+  if (at - now < 120 && now >= retryAt) loadPiece(order[(turn + 1) % order.length]);
+  if (at - now < 45) prepareNext();
+  if (next && at - now < 2.5) handOver(at, MUSIC.fade);
 }
 function startMusic() {
   if (actx) { if (musicOn && actx.state === 'suspended' && !document.hidden) actx.resume(); return; }
@@ -661,15 +740,10 @@ function startMusic() {
   musicGain = actx.createGain();
   musicGain.gain.value = 0;
   musicGain.connect(actx.destination);
-  loadMusic().then((buf) => new Promise((ok, fail) => actx.decodeAudioData(buf, ok, fail))).then((audio) => {
-    const src = actx.createBufferSource();
-    src.buffer = audio;
-    src.loop = true;
-    src.loopStart = MUSIC.start;
-    src.loopEnd = Math.min(MUSIC.end, audio.duration);
-    src.connect(musicGain);
-    src.start(0, MUSIC.start);
+  loadPiece(order[turn]).then(decode).then((audio) => {
+    playing = play(order[turn], audio, actx.currentTime + 0.05, 0.01);
     setMusic(musicOn);
+    setInterval(tick, 1000);
   }).catch(() => { soundButton.hidden = true; });
 }
 function setMusic(on) {
@@ -687,7 +761,9 @@ for (const type of ['pointerdown', 'pointerup', 'mousedown', 'click', 'touchend'
   window.addEventListener(type, startMusic, { passive: true });
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM' && !e.metaKey && !e.ctrlKey && !e.altKey) setMusic(!musicOn);
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'KeyM') setMusic(!musicOn);
+  else if (e.code === 'KeyN' && musicOn) skipPiece();
 });
 soundButton.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -700,8 +776,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) actx.suspend();
   else if (musicOn) actx.resume();
 });
-if (canvas.classList.contains('ready')) setTimeout(loadMusic, 500);
-else window.addEventListener('scene-ready', () => setTimeout(loadMusic, 500), { once: true });
+if (canvas.classList.contains('ready')) setTimeout(() => loadPiece(order[turn]), 500);
+else window.addEventListener('scene-ready', () => setTimeout(() => loadPiece(order[turn]), 500), { once: true });
 
 
 // ---------------------------------------------------------------- loop
