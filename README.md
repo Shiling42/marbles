@@ -5,7 +5,7 @@ the floor, in the afternoon sun. Each is of a different kind: cat's eyes in seve
 tints, glass with bubbles, frosted glass, three pearl-coated balls, a laser-plated ball, dark blue glass with gold
 flakes, and milky glass with coloured ribbons. The two largest are the amber and the blue cat's eye.
 
-Page: https://shilingliang.com/nonlinear-response-marbles/
+Page: https://shilingliang.com/marbles/
 
 - drag to turn; right-drag, shift-drag or two fingers to pan;
 - scroll or pinch to move in, and on through the room;
