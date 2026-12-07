@@ -1,12 +1,9 @@
-# Marbles on a kinetic network
+# Marbles
 
-An interactive three-dimensional room in which marbles stand on a chalk drawing of a kinetic network.
-Every marble is a state; the red arrow marks the one transition whose rate is raised about twentyfold.
-The two marbles at the ends of the arrow are coloured by how the probability of their states changes: amber at the
-head, where it rises most, and blue at the tail, where it falls most.
-The other nineteen are marbles of about 2000, each of a different kind: cat's eyes in five colourings, clear glass in
-six tints, glass with bubbles, frosted glass, three pearl-coated balls, a laser-plated ball, dark blue glass with gold
-flakes, and milky glass with coloured ribbons.
+An interactive three-dimensional room in which twenty-one glass marbles of about 2000 stand on chalk lines drawn on
+the floor, in the afternoon sun. Each is of a different kind: cat's eyes in seven colourings, clear glass in six
+tints, glass with bubbles, frosted glass, three pearl-coated balls, a laser-plated ball, dark blue glass with gold
+flakes, and milky glass with coloured ribbons. The two largest are the amber and the blue cat's eye.
 
 Page: https://shilingliang.com/nonlinear-response-marbles/
 
@@ -24,9 +21,6 @@ by S. Christian Collins. FluidSynth renders the parts, which are then slowed to 
 between the keys; the mix adds reverb, tape wobble and afternoon cicadas. Browsers allow sound only
 after a click or key press, so the music starts with the first one.
 
-The network and its response are an exact calculation for a kinetic scheme of the kind studied in
-R. Bao and S. Liang, *Predicting nonlinear response to strong perturbations in nonequilibrium kinetic schemes*,
-[arXiv:2412.19602](https://arxiv.org/abs/2412.19602).
 The room was built and lit in Blender. The sunlight on the floor, the shadows and the coloured light spots behind the
 marbles were traced in advance and baked into the textures; the browser draws the marbles with three.js and lets the
 sun reach each of them only where it comes through the windows.
